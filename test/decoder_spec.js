@@ -266,5 +266,25 @@ describe('character encoding', function() {
     })
 
   })
-  
+
+  describe('Given a utf-8 chunk with a long run of spaces after "charset="', function() {
+
+    it('scans the chunk in linear time', function(done) {
+      var d = decoder('utf-8'),
+          chunk = Buffer.from('charset=' + ' '.repeat(64 * 1024) + '!'),
+          started = Date.now();
+
+      d.on('data', function() {});
+
+      d.on('end', function() {
+        (Date.now() - started).should.be.below(500);
+        done();
+      });
+
+      d.write(chunk);
+      d.end();
+    })
+
+  })
+
 })
