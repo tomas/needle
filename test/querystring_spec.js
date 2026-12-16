@@ -3,6 +3,33 @@ var should    = require('should'),
 
 describe('stringify', function() {
 
+	describe('with Date fields', function() {
+
+		var iso = '2026-01-02T03:04:05.006Z';
+
+		it('retains a top-level Date representation', function() {
+			stringify(new Date(iso)).should.eql(iso);
+		});
+
+		it('retains and encodes a Date field name', function() {
+			stringify({ 'created date': new Date(iso) }).should.eql('created%20date=' + encodeURIComponent(iso));
+		});
+
+		it('retains the prefix of nested Date fields', function() {
+			stringify({ meta: { created: new Date(iso) } }).should.eql('meta[created]=' + encodeURIComponent(iso));
+		});
+
+		it('retains repeated Date array field names', function() {
+			stringify({ dates: [new Date(iso), new Date(0)] }).should.eql('dates[]=' + encodeURIComponent(iso) + '&dates[]=' + encodeURIComponent('1970-01-01T00:00:00.000Z'));
+		});
+
+		it('recognizes a Date from another realm', function() {
+			var date = require('vm').runInNewContext('new Date("' + iso + '")');
+			stringify({ created: date }).should.eql('created=' + encodeURIComponent(iso));
+		});
+
+	})
+
 	describe('with null', function() {
 
 		it('throws', function() {

@@ -95,6 +95,70 @@ describe('post data (e.g. request body)', function() {
 
     })
 
+    describe('with Date fields', function() {
+
+      var iso = '2026-01-02T03:04:05.006Z';
+
+      function check(data, fields, done) {
+        post(data, { multipart: true }, function(err, resp) {
+          if (err) return done(err);
+          Object.keys(fields).forEach(function(name) {
+            resp.body.body.should.containEql('name="' + name + '"\r\n\r\n' + fields[name] + '\r\n');
+          });
+          done();
+        });
+      }
+
+      it('sends a Date as the only field', function(done) {
+        check({ created: new Date(iso) }, { created: iso }, done);
+      });
+
+      it('sends nested Dates without changing the input', function(done) {
+        var date = new Date(iso), data = { meta: { created: date }, title: 'kept' };
+        check(data, { 'meta[created]': iso, title: 'kept' }, function(err) {
+          if (err) return done(err);
+          data.meta.created.should.equal(date);
+          date.toISOString().should.equal(iso);
+          done();
+        });
+      });
+
+      it('sends Dates in arrays', function(done) {
+        check({ dates: [new Date(iso), new Date(0)] }, {
+          'dates[0]': iso,
+          'dates[1]': '1970-01-01T00:00:00.000Z'
+        }, done);
+      });
+
+      it('sends a Date alongside a buffer upload', function(done) {
+        check({ created: new Date(iso), upload: {
+          buffer: Buffer.from('file contents'), filename: 'data.txt', content_type: 'text/plain'
+        } }, { created: iso }, done);
+      });
+
+      it('sends a Date alongside an asynchronous file upload', function(done) {
+        check({ created: new Date(iso), upload: {
+          file: __dirname + '/keys/ssl.cert', content_type: 'text/plain'
+        } }, { created: iso }, done);
+      });
+
+      it('sends a Date from another realm', function(done) {
+        var date = require('vm').runInNewContext('new Date("' + iso + '")');
+        check({ created: date }, { created: iso }, done);
+      });
+
+      it('sends Date values with an explicit Content-Type', function(done) {
+        var date = new Date(iso), field = { value: date, content_type: 'text/plain' };
+        post({ created: field }, { multipart: true }, function(err, resp) {
+          if (err) return done(err);
+          resp.body.body.should.containEql('name="created"\r\nContent-Type: text/plain\r\n\r\n' + iso + '\r\n');
+          field.value.should.equal(date);
+          done();
+        });
+      });
+
+    });
+
     describe('with absent field values', function() {
 
       [null, undefined].forEach(function(value) {
