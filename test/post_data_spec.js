@@ -186,6 +186,36 @@ describe('post data (e.g. request body)', function() {
 
     })
 
+    describe('with inherited properties', function() {
+
+      it('does not send enumerable properties from the prototype', function(done) {
+        var data = Object.create({ inherited: 'leaked' });
+        data.own = 'kept';
+        data.nested = Object.create({ secret: 'leaked' });
+        data.nested.visible = 'kept';
+        post(data, { multipart: true }, function(err, resp) {
+          should.not.exist(err);
+          resp.body.body.should.containEql('name="own"\r\n\r\nkept\r\n');
+          resp.body.body.should.containEql('name="nested[visible]"\r\n\r\nkept\r\n');
+          resp.body.body.should.not.containEql('leaked');
+          done();
+        })
+      })
+
+      it('does not send properties added to Object.prototype', function(done) {
+        Object.prototype.filename = '/etc/passwd';
+        post({ foo: 'bar' }, { multipart: true }, function(err, resp) {
+          delete Object.prototype.filename;
+          should.not.exist(err);
+          resp.body.body.should.containEql('name="foo"\r\n\r\nbar\r\n');
+          resp.body.body.should.not.containEql('filename');
+          resp.body.body.should.not.containEql('/etc/passwd');
+          done();
+        })
+      })
+
+    })
+
     describe('when null', function() {
 
       it('sends request (non multipart)', function(done) {
