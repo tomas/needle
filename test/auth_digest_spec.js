@@ -228,4 +228,38 @@ describe('auth_digest', function() {
       (result.parsed.response).should.be.eql(result.expectedResponse);
     });
   });
+
+  describe('Challenge parsing', function() {
+    it('picks auth from the qop list regardless of order', function() {
+      // HA2 is computed for qop=auth, so answering with auth-int (which
+      // hashes the entity body into HA2) can never validate.
+      var header = 'Digest realm="testrealm@host.com", qop="auth-int,auth", nonce="dcd98b7102dd2f0e8b11d0f600bfb0c093"';
+      var updatedHeader = auth.digest(header, 'Mufasa', 'Circle Of Life', 'get', '/dir/index.html');
+      var parsed = parse_header(updatedHeader);
+
+      (updatedHeader).should.match(/qop="auth"/);
+
+      var ha1 = md5('Mufasa:testrealm@host.com:Circle Of Life');
+      var ha2 = md5('GET:/dir/index.html');
+      var expectedResponse = md5([ha1, parsed.nonce, parsed.nc, parsed.cnonce, 'auth', ha2].join(':'));
+      (parsed.response).should.be.eql(expectedResponse);
+    });
+
+    it('treats the scheme and parameter names case-insensitively', function() {
+      // auth-scheme and auth-param names are case-insensitive tokens (RFC 9110)
+      var basic = auth.header('basic realm="test"', ['user', 'pass'], { method: 'GET', path: '/' });
+      (basic).should.be.eql('Basic ' + Buffer.from('user:pass').toString('base64'));
+
+      var digest = auth.header(
+        'digest Realm="testrealm@host.com", Nonce="dcd98b7102dd2f0e8b11d0f600bfb0c093", QOP="auth"',
+        ['Mufasa', 'Circle Of Life'],
+        { method: 'GET', path: '/dir/index.html' }
+      );
+      (digest).should
+        .match(/^Digest /)
+        .match(/realm="testrealm@host\.com"/)
+        .match(/nonce="dcd98b7102dd2f0e8b11d0f600bfb0c093"/)
+        .match(/qop="auth"/);
+    });
+  });
 })
