@@ -315,6 +315,7 @@ For information about options that've changed, there's always [the changelog](ht
  - `follow_max`  : (or `follow`) Number of redirects to follow. Defaults to `0`. See below for more redirect options.
  - `multipart`   : Enables multipart/form-data encoding. Defaults to `false`. Use it when uploading files.
  - `proxy`       : Forwards request through HTTP(s) proxy. Eg. `proxy: 'http://user:pass@proxy.server.com:3128'`. For more advanced proxying/tunneling use a custom `agent`, as described below.
+ - `proxy_tunnel`: Sends `https` requests through the proxy using `CONNECT`, so the proxy can't read them. Defaults to `true`. Set it to `false` to send the proxy the full request in plain text, as versions before 4.0 did.
  - `headers`     : Object containing custom HTTP headers for request. Overrides defaults described below.
  - `auth`        : Determines what to do with provided username/password. Options are `auto`, `digest` or `basic` (default). `auto` will detect the type of authentication depending on the response headers.
  - `stream_length`: When sending streams, this lets you manually set the Content-Length header --if the stream's bytecount is known beforehand--, preventing ECONNRESET (socket hang up) errors on some servers that misbehave when receiving payloads of unknown size. Set it to `0` and Needle will get and set the stream's length for you, or leave unset for the default behaviour, which is no Content-Length header for stream payloads.
@@ -387,6 +388,8 @@ This will override Needle's default user agent and 10-second timeout, and disabl
 
 More advanced Proxy support
 ---------------------------
+
+`https` requests through a `proxy` (or `HTTPS_PROXY`) use a `CONNECT` tunnel. Each request opens its own tunnel, so a custom `agent`'s keep-alive doesn't apply, although its TLS options do. Only Basic proxy authentication is supported. If the proxy refuses the tunnel, the error's `statusCode` holds its response status.
 
 Since you can pass a custom HTTPAgent to Needle you can do all sorts of neat stuff. For example, if you want to use the [`tunnel`](https://github.com/koichik/node-tunnel) module for HTTPS proxying, you can do this:
 
