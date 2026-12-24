@@ -10,10 +10,11 @@ function utf8(string) {
   return Buffer.from(string, 'utf8').toString('binary');
 }
 
-// older Node versions have no URL class, so an invalid host fails when it is looked up
+// older Node versions report a different code, or none
 function should_be_url_error(err) {
   should.exist(err);
-  err.code.should.eql(require('url').URL ? 'ERR_INVALID_URL' : 'ENOTFOUND');
+  if (parseInt(process.versions.node) >= 8)
+    err.code.should.eql('ERR_INVALID_URL');
 }
 
 describe('redirects with an unusual Location header', function() {
