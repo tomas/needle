@@ -102,4 +102,44 @@ describe('utils.should_proxy_to()', function() {
     done();
   });
 
+  it("returns true if an entry only appears in the path or query string", function(done) {
+    process.env.NO_PROXY = "example.com";
+    should_proxy_to("http://evil.test/example.com").should.true()
+    should_proxy_to("http://evil.test/?next=example.com").should.true()
+    should_proxy_to("http://user:example.com@evil.test/").should.true()
+    delete process.env.NO_PROXY;
+    done();
+  });
+
+  it("returns true if an entry is only a suffix substring of the host", function(done) {
+    process.env.NO_PROXY = "ample.com";
+    should_proxy_to("http://example.com/").should.true()
+    delete process.env.NO_PROXY;
+    done();
+  });
+
+  it("returns true if a leading-dot entry matches only as a suffix substring", function(done) {
+    process.env.NO_PROXY = ".example.com";
+    should_proxy_to("http://evil-example.com/").should.true()
+    should_proxy_to("http://example.com/").should.true()
+    should_proxy_to("http://sub.example.com/").should.false()
+    delete process.env.NO_PROXY;
+    done();
+  });
+
+  it("returns false if a bare entry matches a subdomain", function(done) {
+    process.env.NO_PROXY = "example.com";
+    should_proxy_to("http://sub.example.com/").should.false()
+    should_proxy_to("http://EXAMPLE.com/").should.false()
+    delete process.env.NO_PROXY;
+    done();
+  });
+
+  it("treats regexp metacharacters in an entry literally", function(done) {
+    process.env.NO_PROXY = "exam+ple.com";
+    should_proxy_to("http://example.com/").should.true()
+    delete process.env.NO_PROXY;
+    done();
+  });
+
 })
