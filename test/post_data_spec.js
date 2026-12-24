@@ -279,7 +279,7 @@ describe('post data (e.g. request body)', function() {
 
         it('sets Content-Type header', function(done) {
           post({ foo: 'bar', test: '测试' }, { multipart: true }, function(err, resp) {
-            resp.body.headers['content-type'].should.equal('multipart/form-data; boundary=--------------------NODENEEDLEHTTPCLIENT');
+            resp.body.headers['content-type'].should.match(/^multipart\/form-data; boundary=NeedleBoundary[0-9a-f]{32}$/);
             done();
           })
         })
@@ -294,7 +294,7 @@ describe('post data (e.g. request body)', function() {
         it('writes string as buffer', function(done) {
           spystub_request();
 
-          get({ foo: 'bar' }, { multipart: true }, function(err, resp) {
+          get({ foo: 'bar' }, { multipart: true, boundary: '--------------------NODENEEDLEHTTPCLIENT' }, function(err, resp) {
             spy.called.should.be.true;
 
             spy.args[0][0].should.be.an.instanceof(String);
@@ -307,7 +307,7 @@ describe('post data (e.g. request body)', function() {
         it('writes japanese chars correctly as binary', function(done) {
           spystub_request();
 
-          post({ foo: 'bar', test: '测试' }, { multipart: true }, function(err, resp) {
+          post({ foo: 'bar', test: '测试' }, { multipart: true, boundary: '--------------------NODENEEDLEHTTPCLIENT' }, function(err, resp) {
             spy.called.should.be.true;
 
             spy.args[0][0].should.be.an.instanceof(String);
@@ -360,7 +360,7 @@ describe('post data (e.g. request body)', function() {
         it('writes string as buffer', function(done) {
           spystub_request();
 
-          post({ foo: 'bar' }, { multipart: true }, function(err, resp) {
+          post({ foo: 'bar' }, { multipart: true, boundary: '--------------------NODENEEDLEHTTPCLIENT' }, function(err, resp) {
             spy.called.should.be.true;
             spy.args[0][0].should.be.an.instanceof(String);
             spy.args[0][0].toString().should.equal(multiparts.join('\r\n'));
@@ -372,7 +372,7 @@ describe('post data (e.g. request body)', function() {
         it('writes japanese chars correctly as binary', function(done) {
           spystub_request();
 
-          post({ foo: 'bar', test: '测试' }, { multipart: true }, function(err, resp) {
+          post({ foo: 'bar', test: '测试' }, { multipart: true, boundary: '--------------------NODENEEDLEHTTPCLIENT' }, function(err, resp) {
             spy.called.should.be.true;
             spy.args[0][0].should.be.an.instanceof(String);
             Buffer.from(spy.args[0][0]).toString('hex').should.eql('2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d4e4f44454e4545444c4548545450434c49454e540d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d22666f6f220d0a0d0a6261720d0a2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d4e4f44454e4545444c4548545450434c49454e540d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2274657374220d0a0d0ac3a6c2b5c28bc3a8c2afc2950d0a2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d4e4f44454e4545444c4548545450434c49454e542d2d')
