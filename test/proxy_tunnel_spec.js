@@ -22,7 +22,7 @@ describe('https through a proxy', function() {
       var body = '';
       req.on('data', function(d) { body += d });
       req.on('end', function() {
-        seen.push({ url: req.url, headers: req.headers, body: body });
+        seen.push({ sni: req.socket.servername, url: req.url, headers: req.headers, body: body });
         if (req.url == '/redirect') {
           res.writeHead(302, { 'Location': '/target' });
           return res.end();
@@ -146,7 +146,34 @@ describe('https through a proxy', function() {
     })
   })
 
-  it('reports the status if the proxy refuses', function(done) {
+  it('returns an error for a bad key or cert', function(done) {
+    needle.get(target, opts({ key: 'nope', cert: 'nope' }), function(err) {
+      should.exist(err);
+      seen.length.should.eql(0);
+      done();
+    })
+  })
+
+  it('takes the server name from the Host header', function(done) {
+    needle.get(target, opts({ headers: { host: 'other.test:8443' } }), function(err) {
+      should.not.exist(err);
+      seen[0].sni.should.eql('other.test');
+      done();
+    })
+  })
+
+  if (typeof AbortController != 'undefined') {
+    it('skips the proxy if the signal was already aborted', function(done) {
+      var controller = new AbortController();
+      controller.abort();
+      needle.get(target, opts({ signal: controller.signal }), function(err) {
+        err.code.should.eql('ABORT_ERR');
+        setTimeout(function() { connects.length.should.eql(0); done() }, 50);
+      })
+    })
+  }
+
+  it('reports the status if the proxy refuses',function(done) {
     mode = 'refuse';
     needle.get(target, opts(), function(err) {
       err.statusCode.should.eql(407);
