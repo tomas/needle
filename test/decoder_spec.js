@@ -267,6 +267,35 @@ describe('character encoding', function() {
 
   })
 
+  describe('Given a body too short to detect its byte order', function() {
+
+    function check(charset, chunk, done) {
+      var d = decoder(charset),
+          result = Buffer.allocUnsafe(0);
+
+      d.on('data', function(chunk) {
+        result = Buffer.concat([ result, chunk ]);
+      });
+
+      d.on('end', function() {
+        result.toString('utf-8').should.eql('hi');
+        done();
+      });
+
+      d.write(chunk);
+      d.end();
+    }
+
+    it('decodes utf-16', function(done) {
+      check('utf-16', Buffer.from([0xff, 0xfe, 0x68, 0, 0x69, 0]), done);
+    })
+
+    it('decodes utf-32', function(done) {
+      check('utf-32', Buffer.from([0xff, 0xfe, 0, 0, 0x68, 0, 0, 0, 0x69, 0, 0, 0]), done);
+    })
+
+  })
+
   describe('Given a utf-8 chunk with a long run of spaces after "charset="', function() {
 
     it('scans the chunk in linear time', function(done) {
