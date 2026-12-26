@@ -202,6 +202,16 @@ describe('proxy option', function() {
           send_request(opts, proxy_auth_set('xxx', 'yyy', done));
         })
 
+        it('keeps the whole password if it contains colons', function(done) {
+          var opts = { proxy: 'http://xxx:yyy%3Azzz@' + nonexisting_host + ':123' };
+
+          send_request(opts, function() {
+            var header = spy.args[0][0].headers['proxy-authorization'];
+            header.should.eql('Basic ' + Buffer.from('xxx:yyy:zzz').toString('base64'));
+            done();
+          });
+        })
+
       })
 
       describe('and options.username is also present', function() {

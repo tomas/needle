@@ -167,6 +167,17 @@ describe('Basic Auth', function() {
         done();
       })
     })
+
+    it('sends user:pass headers if passed via options and the @ is in the query', function(done) {
+      var url = 'localhost:' + port + '/abc?email=someone@example.com';
+
+      needle.get(url, { username: 'foo', password: 'bar' }, function(err, resp) {
+        var sent_headers = resp.body.headers;
+        Object.keys(sent_headers).should.containEql('authorization');
+        get_auth(sent_headers['authorization']).should.eql(['foo', 'bar']);
+        done();
+      })
+    })
   })
 
   describe('when username/password are included in URL', function() {
@@ -187,6 +198,15 @@ describe('Basic Auth', function() {
         auth[0].should.equal('foobar');
         auth[1].should.equal('jakub');
         auth.should.have.lengthOf(2);
+        done();
+      })
+    })
+
+    it('keeps the whole password if it contains colons', function(done) {
+      needle.get('foobar:ja%3Aku:b@localhost:' + port, opts, function(err, resp) {
+        var sent_headers = resp.body.headers;
+        var auth = get_auth(sent_headers['authorization']);
+        auth.should.eql(['foobar', 'ja', 'ku', 'b']);
         done();
       })
     })
