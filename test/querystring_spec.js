@@ -145,7 +145,26 @@ describe('stringify', function() {
 
 				it('works', function() {
 					var res = stringify({ foo: [{'1': 'bar'}, {'2': 'baz'}] });
-					res.should.eql('foo[][1]=bar&foo[][2]=baz');
+					res.should.eql('foo[0][1]=bar&foo[1][2]=baz');
+				})
+
+				it('keeps the fields of each item together', function() {
+					var res = stringify({ foo: [{ a: 'x', b: ['y', 'z'] }, { a: 'w', b: ['v'] }] });
+					res.should.eql('foo[0][a]=x&foo[0][b][]=y&foo[0][b][]=z&foo[1][a]=w&foo[1][b][]=v');
+				})
+
+				it('keeps the order when other values are mixed in', function() {
+					var res = stringify({ foo: ['x', { a: 'y', b: 'z' }, null] });
+					res.should.eql('foo[0]=x&foo[1][a]=y&foo[1][b]=z&foo[2]=');
+				})
+
+			})
+
+			describe('with object where val is an array of arrays', function() {
+
+				it('keeps the items of each array together', function() {
+					var res = stringify({ foo: [['a', 'b'], ['c']] });
+					res.should.eql('foo[0][]=a&foo[0][]=b&foo[1][]=c');
 				})
 
 			})
