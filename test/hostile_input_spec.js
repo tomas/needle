@@ -217,3 +217,32 @@ describe('hostile or unusual input', function() {
   })
 
 })
+
+describe('problems already fixed in 3.x', function() {
+  it('reads a padded charset quickly', function(done) {
+    var server = http.createServer(function(req, res) {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('charset=' + new Array(65000).join(' ') + '!');
+    }).listen(11321, function() {
+      var started = Date.now();
+      needle.get('http://127.0.0.1:11321', function(err) {
+        should.not.exist(err);
+        (Date.now() - started).should.be.below(500);
+        server.close(done);
+      })
+    })
+  })
+
+  it('ignores a socket error fired after the request finished', function(done) {
+    var request, original = http.request;
+    var server = http.createServer(function(req, res) { res.end('ok') }).listen(11322, function() {
+      http.request = function() { return request = original.apply(this, arguments) };
+      needle.get('http://127.0.0.1:11322', function(err) {
+        http.request = original;
+        should.not.exist(err);
+        (function() { request.emit('error', new Error('ECONNRESET')) }).should.not.throw();
+        server.close(done);
+      })
+    })
+  })
+})
