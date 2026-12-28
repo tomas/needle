@@ -1,6 +1,7 @@
 var needle  = require('./../'),
     cookies = require('./../lib/cookies'),
     http    = require('http'),
+    https   = require('https'),
     fs      = require('fs'),
     path    = require('path'),
     should  = require('should');
@@ -144,6 +145,75 @@ describe('hostile or unusual input', function() {
     data['a"\r\nX: y'] = 'b';
     needle.post(base, data, { multipart: true }, function() {
       seen[0].body.should.containEql('name="a%22%0D%0AX: y"\r\n');
+      done();
+    })
+  })
+
+  it('keeps non latin-1 field names from turning into quotes or newlines', function(done) {
+    var data = {};
+    data['x\u0122\u010d\u010aY: z'] = 'b';
+    needle.post(base, data, { multipart: true }, function() {
+      seen[0].body.should.not.containEql('"\r\nY: z');
+      done();
+    })
+  })
+
+  it('handles Content-Type: use', function(done) {
+    respond(200, { 'Content-Type': 'use' }, 'hello');
+    needle.get(base, function(err, resp) {
+      should.not.exist(err);
+      resp.body.toString().should.eql('hello');
+      done();
+    })
+  })
+
+  ;[
+    ['http://%ff@127.0.0.1/', { follow_max: 1 }],
+    ['foo:[', { follow_max: 1 }],
+    ['https:%ff@host/', { follow_if_same_protocol: true }],
+    ['https://127.0.0.1:1/', { follow_max: 1, agent: new http.Agent() }]
+  ].forEach(function(pair) {
+    it('reports an error for a redirect to ' + pair[0], function(done) {
+      respond(302, { 'Location': pair[0] });
+      needle.get(base, pair[1], function(err) {
+        should.exist(err);
+        done();
+      })
+    })
+  })
+
+  it('reports an error for a digest username that does not fit a header', function(done) {
+    respond(401, { 'WWW-Authenticate': 'Digest realm="r", nonce="n"' });
+    needle.get(base, { username: '\u0141', password: 'p', auth: 'digest' }, function(err) {
+      should.exist(err);
+      done();
+    })
+  })
+
+  it('does not follow a tab into another host with follow_if_same_host', function(done) {
+    respond(302, { 'Location': '/\t/localhost:' + port + '/' });
+    needle.get(base, { follow_max: 1, follow_if_same_host: true }, function(err, resp) {
+      should.not.exist(err);
+      resp.statusCode.should.eql(302);
+      seen.length.should.eql(1);
+      done();
+    })
+  })
+
+  it('ignores bytes after a compressed body', function(done) {
+    var body = require('zlib').gzipSync('hello');
+    respond(200, { 'Content-Encoding': 'gzip' }, Buffer.concat([body, Buffer.from(new Array(500000).join('\0'))]));
+    needle.get(base, function(err, resp) {
+      should.not.exist(err);
+      resp.body.toString().should.eql('hello');
+      setTimeout(done, 100);
+    })
+  })
+
+  it('does not write TLS options into the agent', function(done) {
+    var agent = new https.Agent({ rejectUnauthorized: true });
+    needle.get('https://127.0.0.1:1/', { agent: agent, rejectUnauthorized: false }, function() {
+      agent.options.rejectUnauthorized.should.eql(true);
       done();
     })
   })
