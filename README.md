@@ -242,6 +242,8 @@ needle.request('get', 'forum.com/search', params, function(err, resp) {
 
 Valid `Date` fields are sent as ISO 8601 strings in URL-encoded and multipart data, including nested objects and arrays.
 
+In URL-encoded data, arrays of plain values are sent as `foo[]=a&foo[]=b`. Arrays that contain objects or other arrays also carry the index of each item, as in `foo[0][name]=a&foo[1][name]=b`, so the server can tell the items apart.
+
 Now, if you set pass `json: true` among the options, Needle won't set your params as a querystring but instead send a JSON representation of your data through the request's body, as well as set the `Content-Type` and `Accept` headers to `application/json`.
 
 ```js
