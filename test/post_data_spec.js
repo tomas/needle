@@ -821,6 +821,36 @@ describe('post data (e.g. request body)', function() {
 
         })
 
+        ;['application/json; charset=utf-8', 'Application/JSON', 'application/vnd.api+json'].forEach(function(type) {
+
+          describe('with json: undefined but content-type = ' + type, function() {
+
+            it('writes JSON.stringified object and keeps the Content-Type header', function(done) {
+              post({ foo: 'bar', test: '测试' }, { headers: { 'Content-Type': type } }, function(err, resp) {
+                resp.body.headers['content-type'].should.equal(type);
+                resp.body.body.should.eql(JSON.stringify({ foo: 'bar', test: '测试' }));
+                done();
+              })
+            })
+
+            it('leaves strings as they are', function(done) {
+              post('{"foo":1}', { headers: { 'Content-Type': type } }, function(err, resp) {
+                resp.body.body.should.eql('{"foo":1}');
+                done();
+              })
+            })
+
+            it('sends a form with json: false', function(done) {
+              post({ foo: 'bar' }, { json: false, headers: { 'Content-Type': type } }, function(err, resp) {
+                resp.body.body.should.eql('foo=bar');
+                done();
+              })
+            })
+
+          })
+
+        })
+
         describe('with json: undefined but content-type = application/json', function() {
 
           var opts = { headers: { 'content-type': 'application/json' } };
