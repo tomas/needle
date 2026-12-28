@@ -19,6 +19,13 @@ var NO_COOKIES_TEST_PORT   = 11112,
 
 describe('cookies', function() {
 
+  it('keeps cookies with an empty value', function() {
+    cookies.read(['session=; Path=/', 'theme=""; Path=/', 'foo=bar; Path=/'])
+      .should.eql({ session: '', theme: '', foo: 'bar' });
+    // and writing them back keeps the clearing pair
+    cookies.write({ session: '' }).should.eql('session=');
+  });
+
   var setCookieHeader, headers, server, opts;
 
   function decode(str) {
