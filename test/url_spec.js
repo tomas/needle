@@ -133,6 +133,37 @@ describe('urls', function() {
 
   })
 
+  describe('no protocol, but http later in the URL', function() {
+
+    ['/http-docs', '/foo?next=http://example.com/'].forEach(function(path) {
+      it('works with ' + path, function(done) {
+        url = 'localhost:' + port + path;
+
+        send_request(function(err, res) {
+          should.not.exist(err);
+          should(res.req.path).be.exactly(path);
+          done();
+        })
+      })
+    })
+
+  })
+
+  describe('uppercase protocol', function() {
+
+    before(function() {
+      url = 'HTTP://localhost:' + port + '/foo';
+    })
+
+    it('works', function(done) {
+      send_request(function(err) {
+        should.not.exist(err);
+        done();
+      })
+    })
+
+  })
+
   describe('double encoding', function() {
 
     var path = '/foo?email=' + encodeURIComponent('what-ever@Example.Com');
