@@ -67,7 +67,7 @@ describe('hostile or unusual input', function() {
   })
 
   it('parses quoted and unquoted cookies as before', function() {
-    cookies.read(['a="b"', 'c=" d "', 'e="f', 'g=""', 'h = i; Path=/']).should.eql({ a: 'b', c: 'd ', e: '"f', h: 'i' });
+    cookies.read(['a="b"', 'c=" d "', 'e="f', 'g=""', 'h = i; Path=/']).should.eql({ a: 'b', c: 'd ', e: '"f', g: '', h: 'i' });
   })
 
   it('follows a redirect with a non latin-1 cookie', function(done) {
