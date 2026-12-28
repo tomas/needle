@@ -157,7 +157,27 @@ describe('hostile or unusual input', function() {
     })
   })
 
-  it('handles Content-Type: use', function(done) {
+  ;[
+    ['localhost', false],
+    ['127.0.0.1', true]
+  ].forEach(function(pair) {
+    it((pair[1] ? 'keeps' : 'drops') + ' credentials when redirected to ' + pair[0], function(done) {
+      reply = function(req, res) {
+        if (req.url == '/next') return res.end();
+        res.writeHead(302, { 'Location': 'http://' + pair[0] + ':' + port + '/next' });
+        res.end();
+      }
+      var opts = { follow_max: 1, username: 'u', password: 'p', cookies: { a: 'b' }, follow_set_cookies: true };
+      needle.get(base, opts, function(err) {
+        should.not.exist(err);
+        Boolean(seen[1].headers['authorization']).should.eql(pair[1]);
+        Boolean(seen[1].headers['cookie']).should.eql(pair[1]);
+        done();
+      })
+    })
+  })
+
+  it('handles Content-Type: use',function(done) {
     respond(200, { 'Content-Type': 'use' }, 'hello');
     needle.get(base, function(err, resp) {
       should.not.exist(err);
