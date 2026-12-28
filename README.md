@@ -156,6 +156,12 @@ needle('get', 'http://some.url.com')
   .catch(function(err) { console.error(err) })
 ```
 
+In a `get` request, a single object after the URL is taken as `options`. To send query parameters, pass them as the `query` option, as in `needle.get()`:
+
+```js
+needle('get', 'http://some.url.com', { query: { q: 'syd barrett' } })
+```
+
 Except from the above, all of Needle's request methods return a Readable stream, and both `options` and `callback` are optional. If passed, the callback will return three arguments: `error`, `response` and `body`, which is basically an alias for `response.body`.
 
 ### needle.head(url[, options][, callback])
