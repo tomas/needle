@@ -127,6 +127,14 @@ describe('proxy option', function() {
       })
     })
 
+    describe('without a protocol, but with http in the host', function() {
+
+      it('proxies request', function(done) {
+        send_request({ proxy: 'http-proxy.' + nonexisting_host + ':123' }, proxied('http-proxy.' + nonexisting_host, '123', done))
+      })
+
+    })
+
     describe('with NO_PROXY env var set', function() {
 
       it('proxies request if matching host not found in list', function(done) {
