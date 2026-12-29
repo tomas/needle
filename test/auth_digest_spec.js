@@ -444,7 +444,7 @@ describe('digest auth when sending a stream', function() {
 
   it('closes the first connection if the end of the upload was not written to it yet', function(done) {
     early = 100; // the client is done with the stream by then
-    var data = fs.createReadStream(file),
+    var data = fs.createReadStream(__dirname + '/../package.json'), // must fit in the write buffer
         first, socket;
 
     data.once('data', function() {
