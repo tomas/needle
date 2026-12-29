@@ -1,7 +1,7 @@
 var should  = require('should'),
     needle  = require('./../'),
     decoder = require('./../lib/decoder'),
-    Q       = require('q'),
+    iconv   = require('iconv-lite'),
     chardet = require('jschardet'),
     fs      = require('fs'),
     http    = require('http'),
@@ -67,41 +67,36 @@ describe('character encoding', function() {
     })
   })
 
-  describe('Given content-type: "text/html but file is charset: gb2312', function() {
+  describe('Given content-type: "text/html" and a gb2312 meta tag', function() {
+    var server,
+        port = 2234,
+        text = '全球中文网站前二十强',
+        page = '<meta http-equiv="Content-Type" content="text/html; charset=gb2312">' + text;
 
-    it('encodes to UTF-8', function(done) {
+    before(function(done) {
+      server = helpers.server({
+        port: port,
+        response: iconv.encode(page, 'gb2312'),
+        headers: { 'Content-Type': 'text/html' }
+      }, done);
+    })
 
-      // Our Needle wrapper that requests a chinese website.
-      var task    = Q.nbind(needle.get, needle, 'http://www.chinesetop100.com/');
+    after(function(done) {
+      server.close(done)
+    })
 
-      // Different instantiations of this task
-      var tasks   = [Q.fcall(task, {decode: true}),
-                     Q.fcall(task, {decode: false})];
-
-      var results = tasks.map(function(task) {
-        return task.then(function(obj) {
-          return obj[0].body;
-        });
-      });
-
-      // Execute all requests concurrently
-      Q.all(results).done(function(bodies) {
-
-        var charsets = [
-          chardet.detect(bodies[0]).encoding,
-          chardet.detect(bodies[1]).encoding,
-        ]
-
-        // We wanted to decode our first stream as specified by options
-        charsets[0].should.equal('ascii');
-        bodies[0].indexOf('全球中文网站前二十强').should.not.equal(-1);
-
-        // But not our second stream
-        charsets[1].should.equal('windows-1252');
-        bodies[1].indexOf('全球中文网站前二十强').should.equal(-1);
-
+    it('decodes to UTF-8', function(done) {
+      needle.get('http://localhost:' + port, { decode: true }, function(err, resp) {
+        resp.body.should.containEql(text);
         done();
-      });
+      })
+    })
+
+    it('does not decode with decode = false', function(done) {
+      needle.get('http://localhost:' + port, { decode: false }, function(err, resp) {
+        resp.body.should.not.containEql(text);
+        done();
+      })
     })
   })
 
