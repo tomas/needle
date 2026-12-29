@@ -292,3 +292,44 @@ describe('digest auth with an agent limited to one socket', function() {
     })
   })
 })
+
+describe('digest auth when read_timeout is set', function() {
+  var server, clock;
+
+  before(function(done) {
+    server = http.createServer(function(req, res) {
+      if (!/^Digest /.test(req.headers['authorization'] || '')) {
+        res.writeHead(401, { 'WWW-Authenticate': 'Digest realm="r", nonce="abc", qop="auth"' });
+        return res.end('Unauthorized');
+      }
+      res.end('OK');
+    }).listen(8892, done);
+  })
+
+  beforeEach(function() {
+    clock = sinon.useFakeTimers('setTimeout', 'clearTimeout');
+  })
+
+  afterEach(function() {
+    clock.restore();
+  })
+
+  after(function(done) {
+    server.close(done);
+  })
+
+  it('clears the timeout of the 401 response', function(done) {
+    var opts = { username: 'u', password: 'p', auth: 'digest', read_timeout: 1000 },
+        errors = [];
+
+    needle.get('http://localhost:8892/', opts, function(err, resp) {
+      errors.push(err);
+      if (errors.length > 1) return; // called again by the tick below
+
+      clock.tick(opts.read_timeout);
+      errors.should.eql([null]);
+      resp.body.toString().should.eql('OK');
+      done();
+    })
+  })
+})
