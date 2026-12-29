@@ -171,4 +171,15 @@ describe('stringify', function() {
 
 	})
 
+	describe('with empty arrays and objects', function() {
+
+		it('omits them instead of leaving empty pairs', function() {
+			stringify({ a: [], b: 1 }).should.eql('b=1');
+			stringify({ a: 1, b: {} }).should.eql('a=1');
+			stringify({ a: { b: [] }, c: 2 }).should.eql('c=2');
+			stringify({ foo: [{ a: 'x' }, {}, { b: 'y' }] }).should.eql('foo[0][a]=x&foo[2][b]=y');
+		});
+
+	})
+
 })
