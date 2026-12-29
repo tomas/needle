@@ -2,10 +2,15 @@ var needle = require('../'),
   auth = require('../lib/auth'),
   sinon = require('sinon'),
   should = require('should'),
+  fs = require('fs'),
   http = require('http'),
+  os = require('os'),
+  path = require('path'),
+  stream = require('stream'),
   helpers = require('./helpers');
 
-var createHash = require('crypto').createHash;
+var createHash = require('crypto').createHash,
+  randomBytes = require('crypto').randomBytes;
 
 function md5(string) {
   return createHash('md5').update(string).digest('hex');
@@ -329,6 +334,178 @@ describe('digest auth when read_timeout is set', function() {
       clock.tick(opts.read_timeout);
       errors.should.eql([null]);
       resp.body.toString().should.eql('OK');
+      done();
+    })
+  })
+})
+
+describe('digest auth when sending a stream', function() {
+  var server, bodies, early, stall,
+      sockets = [],
+      port = 8893,
+      file = __filename,
+      big  = path.join(os.tmpdir(), 'needle-digest-' + process.pid),
+      opts = { username: 'u', password: 'p', auth: 'digest' };
+
+  before(function(done) {
+    fs.writeFileSync(big, randomBytes(8 * 1024 * 1024));
+
+    server = http.createServer(function(req, res) {
+      var authorized = /^Digest /.test(req.headers['authorization'] || ''),
+          chunks = [];
+
+      function refuse() {
+        res.writeHead(401, {
+          'WWW-Authenticate': 'Digest realm="r", nonce="abc", qop="auth"',
+          'Connection': 'keep-alive' // a server that hangs up could reset the upload before the 401 is read
+        });
+        res.end('Unauthorized');
+      }
+
+      if (!authorized && early) return setTimeout(refuse, early); // without reading the body
+
+      if (authorized && stall) return stall(); // leave the client waiting
+
+      req.on('data', function(chunk) { chunks.push(chunk) });
+      req.on('end', function() {
+        if (!authorized) return refuse();
+        bodies.push(Buffer.concat(chunks));
+        res.end('OK');
+      })
+    }).listen(port, done);
+
+    server.on('connection', function(socket) { sockets.push(socket) });
+  })
+
+  beforeEach(function() {
+    bodies = [];
+    early  = 0;
+    stall  = null;
+  })
+
+  after(function(done) {
+    fs.unlinkSync(big);
+    sockets.forEach(function(socket) { socket.destroy() }); // some requests were left unfinished
+    server.close(done);
+  })
+
+  function post(data, extra, cb) {
+    return needle.post('http://localhost:' + port, data, Object.assign({}, opts, extra), cb);
+  }
+
+  it('sends the file again with the credentials', function(done) {
+    post(fs.createReadStream(file), {}, function(err, resp) {
+      should.not.exist(err);
+      resp.statusCode.should.eql(200);
+      bodies.length.should.eql(1);
+      bodies[0].equals(fs.readFileSync(file)).should.eql(true);
+      done();
+    })
+  })
+
+  it('sends the same part of the file, with its length', function(done) {
+    post(fs.createReadStream(file, { start: 10, end: 29 }), { stream_length: 0 }, function(err, resp) {
+      should.not.exist(err);
+      resp.statusCode.should.eql(200);
+      bodies.length.should.eql(1);
+      bodies[0].equals(fs.readFileSync(file).slice(10, 30)).should.eql(true);
+      done();
+    })
+  })
+
+  it('works if the server refuses the first request before reading it', function(done) {
+    early = 1;
+    var data = fs.createReadStream(big);
+
+    post(data, {}, function(err, resp) {
+      should.not.exist(err);
+      data.destroyed.should.eql(true);
+      resp.statusCode.should.eql(200);
+      bodies.length.should.eql(1);
+      bodies[0].equals(fs.readFileSync(big)).should.eql(true);
+      done();
+    })
+  })
+
+  it('does not time out with the timer of the refused request', function(done) {
+    var calls = [];
+    early = 1;
+
+    post(fs.createReadStream(big), { read_timeout: 200 }, function(err, resp) {
+      calls.push(err ? err.message : resp.statusCode);
+      if (calls.length > 1) return;
+
+      setTimeout(function() {
+        calls.should.eql([200]);
+        done();
+      }, 400);
+    })
+  })
+
+  it('closes the first connection if the end of the upload was not written to it yet', function(done) {
+    early = 100; // the client is done with the stream by then
+    var data = fs.createReadStream(file),
+        first, socket;
+
+    data.once('data', function() {
+      socket = first.socket;
+      socket._write = socket._writev = function() {}; // only the headers get out
+    })
+
+    first = post(data, {}, function(err, resp) {
+      should.not.exist(err);
+      resp.statusCode.should.eql(200);
+      first.finished.should.eql(true);
+      socket.destroyed.should.eql(true);
+      done();
+    }).request;
+
+    first.flushHeaders();
+  })
+
+  it('closes the reopened file if the second request is aborted', function(done) {
+    var data = fs.createReadStream(big),
+        spy  = sinon.spy(fs, 'createReadStream'),
+        out;
+
+    stall = function() {
+      spy.callCount.should.eql(1);
+      out.abort();
+    }
+
+    early = 1;
+    out = post(data, {}, function(err) {
+      spy.restore();
+      should.exist(err);
+      setTimeout(function() {
+        spy.returnValues[0].destroyed.should.eql(true);
+        done();
+      }, 50);
+    })
+  })
+
+  it('returns an error if the file is gone by then', function(done) {
+    var gone = path.join(os.tmpdir(), 'needle-digest-gone-' + process.pid);
+    fs.writeFileSync(gone, 'hello');
+
+    var data = fs.createReadStream(gone);
+    data.on('end', function() { fs.unlinkSync(gone) });
+
+    post(data, {}, function(err) {
+      should.exist(err);
+      bodies.should.eql([]);
+      done();
+    })
+  })
+
+  it('returns the 401 if the stream cannot be read again', function(done) {
+    var data = new stream.PassThrough();
+    data.end('hello');
+
+    post(data, {}, function(err, resp) {
+      should.not.exist(err);
+      resp.statusCode.should.eql(401);
+      bodies.should.eql([]);
       done();
     })
   })
