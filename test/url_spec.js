@@ -164,6 +164,27 @@ describe('urls', function() {
 
   })
 
+  describe('IPv6 host', function() {
+
+    // sent through a plain proxy, so it also works on machines without IPv6
+    function check_host(uri, host, done) {
+      needle.get(uri, { proxy: 'localhost:' + port }, function(err, res) {
+        should.not.exist(err);
+        res.body.headers.host.should.eql(host);
+        done();
+      })
+    }
+
+    it('keeps the brackets in the Host header', function(done) {
+      check_host('http://[::1]/foo', '[::1]', done);
+    })
+
+    it('puts the port after the brackets', function(done) {
+      check_host('http://[::1]:8080/foo', '[::1]:8080', done);
+    })
+
+  })
+
   describe('double encoding', function() {
 
     var path = '/foo?email=' + encodeURIComponent('what-ever@Example.Com');
