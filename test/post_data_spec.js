@@ -159,6 +159,34 @@ describe('post data (e.g. request body)', function() {
 
     });
 
+    describe('with file uploads without a content_type', function() {
+
+      it('sends a buffer upload as application/octet-stream', function(done) {
+        post({ upload: { buffer: Buffer.from('file contents'), filename: 'data.txt' } },
+          { multipart: true }, function(err, resp) {
+            should.not.exist(err);
+            resp.body.body.should.containEql(
+              'name="upload"; filename="data.txt"\r\n' +
+              'Content-Transfer-Encoding: binary\r\n' +
+              'Content-Type: application/octet-stream\r\n\r\nfile contents\r\n');
+            done();
+          });
+      });
+
+      it('sends a file upload as application/octet-stream', function(done) {
+        post({ upload: { file: __dirname + '/keys/ssl.cert' } },
+          { multipart: true }, function(err, resp) {
+            should.not.exist(err);
+            resp.body.body.should.containEql(
+              'name="upload"; filename="ssl.cert"\r\n' +
+              'Content-Transfer-Encoding: binary\r\n' +
+              'Content-Type: application/octet-stream\r\n\r\n');
+            done();
+          });
+      });
+
+    })
+
     describe('with absent field values', function() {
 
       [null, undefined].forEach(function(value) {
