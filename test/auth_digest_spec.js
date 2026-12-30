@@ -510,3 +510,37 @@ describe('digest auth when sending a stream', function() {
     })
   })
 })
+
+describe('auth_digest algorithm (RFC 7616)', function() {
+  function hash(name, string) {
+    return createHash(name).update(string).digest('hex');
+  }
+
+  ;[
+    ['SHA-256', 'sha256', false],
+    ['SHA-256-sess', 'sha256', true],
+    ['MD5-sess', 'md5', true]
+  ].forEach(function(pair) {
+    it('answers a ' + pair[0] + ' challenge with ' + pair[0], function() {
+      var header = 'Digest realm="http-auth@example.org", qop="auth", ' +
+        'nonce="7ypf/xlj9XXwfDPEoM4URrv/xwf94BcCAzFZH4GiTo0v", algorithm=' + pair[0];
+      var updated = auth.digest(header, 'Mufasa', 'Circle of Life', 'GET', '/dir/index.html');
+      var parsed = parse_header(updated);
+
+      parsed.algorithm.should.eql(pair[0]);
+      var ha1 = hash(pair[1], 'Mufasa:http-auth@example.org:Circle of Life');
+      if (pair[2])
+        ha1 = hash(pair[1], [ha1, parsed.nonce, parsed.cnonce].join(':'));
+      var ha2 = hash(pair[1], 'GET:/dir/index.html');
+      var expected = hash(pair[1], [
+        ha1, parsed.nonce, parsed.nc, parsed.cnonce, parsed.qop, ha2
+      ].join(':'));
+      parsed.response.should.eql(expected);
+    })
+  })
+
+  it('does not answer an unsupported algorithm with MD5', function() {
+    var header = 'Digest realm="r", nonce="abc", algorithm=SHA-1, qop="auth"';
+    should.not.exist(auth.digest(header, 'u', 'p', 'GET', '/x'));
+  })
+})
