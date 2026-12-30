@@ -61,6 +61,57 @@ describe('response streams', function() {
         });
       })
 
+      it('handles repeated output stream errors after a connection reset', function(done) {
+        var pipeline = stream.pipeline,
+            out = needle.get('localhost:' + port),
+            reset = new Error('aborted'),
+            calls = 0;
+
+        reset.code = 'ECONNRESET';
+
+        out.on('headers', function() {
+          // Exercise the fallback pipeline with its one-time error listeners.
+          stream.pipeline = undefined;
+          setImmediate(function() { stream.pipeline = pipeline });
+        });
+
+        out.on('done', function(err) {
+          err.should.equal(reset);
+          calls++;
+        });
+
+        out.once('data', function() {
+          out.emit('error', reset);
+          out.emit('error', reset);
+          calls.should.equal(1);
+          setImmediate(done);
+        });
+      })
+
+      it('cleans up an output error once when the fallback pipeline also reports it', function(done) {
+        var pipeline = stream.pipeline,
+            out = needle.get('localhost:' + port),
+            destroyCalls = 0;
+
+        out.once('headers', function() {
+          stream.pipeline = undefined;
+          setImmediate(function() { stream.pipeline = pipeline });
+        });
+
+        out.once('data', function() {
+          var destroy = out.request.destroy;
+          out.request.destroy = function() { destroyCalls++; };
+          try {
+            out.emit('error', new Error('write after end'));
+          } finally {
+            out.request.destroy = destroy;
+          }
+          setImmediate(function() {
+            done(destroyCalls === 1 ? undefined : new Error('Expected one request cleanup, got ' + destroyCalls));
+          });
+        });
+      })
+
       it('emits a raw buffer if we do not want to parse JSON', function(done) {
         var stream  = needle.get('localhost:' + port, { parse: false })
 
