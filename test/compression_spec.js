@@ -27,7 +27,7 @@ describe('compression', function(){
           res.setHeader('Content-Encoding', 'deflate');
           raw.pipe(zlib.createDeflate()).pipe(res);
         } else if (acceptEncoding.match(/\bgzip\b/)) {
-          res.setHeader('Content-Encoding', 'gzip');
+          res.setHeader('Content-Encoding', req.headers['with-uppercase'] ? 'GZIP' : 'gzip');
           raw.pipe(zlib.createGzip()).pipe(res);
         } else if (acceptEncoding.match(/\bbr\b/)) {
           res.setHeader('Content-Encoding', 'br');
@@ -89,6 +89,17 @@ describe('compression', function(){
           should.exist(err);
           err.message.should.equal("incorrect header check");
           err.code.should.equal("Z_DATA_ERROR")
+          done();
+        })
+      })
+    })
+
+    describe('and the encoding is not in lowercase', function() {
+      it('should have the body decompressed', function(done){
+        needle.get('localhost:' + port, {headers: {'Accept-Encoding': 'gzip', 'With-Uppercase': 'true'}}, function(err, response, body){
+          should.ifError(err);
+          response.headers['content-encoding'].should.equal('GZIP');
+          body.should.have.property('foo', 'bar');
           done();
         })
       })
