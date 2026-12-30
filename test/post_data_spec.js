@@ -955,6 +955,19 @@ describe('post data (e.g. request body)', function() {
         })
 
 
+        it('preserves a custom Accept header when posting JSON', function(done) {
+          var data = { foo: 'bar' },
+              accept = 'application/vnd.github.everest-preview+json';
+
+          post(data, { json: true, headers: { Accept: accept } }, function(err, resp) {
+            should.not.exist(err);
+            resp.body.headers['accept'].should.equal(accept);
+            resp.body.headers['content-type'].should.equal('application/json; charset=utf-8');
+            resp.body.body.should.equal(JSON.stringify(data));
+            done();
+          })
+        })
+
         describe('with json: true and content_type: */* (passed, not default)', function() {
 
           var opts = { json: true, accept: '*/*' };
