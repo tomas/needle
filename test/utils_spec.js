@@ -143,3 +143,13 @@ describe('utils.should_proxy_to()', function() {
   });
 
 })
+
+describe('utils.host_and_ports_match()', function() {
+
+  it('treats a default port the same as no port', function() {
+    utils.host_and_ports_match('https://example.com:443/a', 'https://example.com/b').should.be.true();
+    utils.host_and_ports_match('http://example.com/a', 'http://example.com:80/b').should.be.true();
+    utils.host_and_ports_match('http://example.com:8080/a', 'http://example.com/b').should.be.false();
+    utils.host_and_ports_match('http://example.com/a', 'http://other.com/a').should.be.false();
+  });
+});
