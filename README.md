@@ -379,6 +379,18 @@ These options only apply if the `follow_max` (or `follow`) option is higher than
  - `follow_if_same_host`     : When true, Needle will only follow redirects that point to the same host as the original request. `false` by default.
  - `follow_if_same_protocol` : When true, Needle will only follow redirects that point to the same protocol as the original request. `false` by default.
  - `follow_if_same_location` : Unless true, Needle will not follow redirects that point to same location (as set in the response header) as the original request URL. `false` by default.
+ - `follow_if`               : Synchronous function that gets `(location, original, resp)` and returns true if the redirect should be followed. Both URLs are absolute, and `resp` is the redirect response. It also decides on redirects to the same location, so `follow_if_same_location` is ignored. The other two checks still apply if enabled. `null` by default.
+
+For example, to follow only redirects to `http` or `https` URLs:
+
+```js
+needle.get(url, {
+  follow_max : 5,
+  follow_if  : function(location, original, resp) {
+    return /^https?:/.test(location);
+  }
+}, callback);
+```
 
 Overriding Defaults
 -------------------
