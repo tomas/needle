@@ -185,6 +185,34 @@ describe('urls', function() {
 
   })
 
+  describe('GET with data', function() {
+
+    function check_path(path, data, expected, done) {
+      needle.request('get', 'localhost:' + port + path, data, {}, function(err, res) {
+        should.not.exist(err);
+        res.req.path.should.eql(expected);
+        done();
+      })
+    }
+
+    it('sends the data if the URL has a fragment', function(done) {
+      check_path('/foo#bar', { a: 1 }, '/foo?a=1', done);
+    })
+
+    it('sends the data if the fragment has a question mark', function(done) {
+      check_path('/foo#bar?baz', { a: 1 }, '/foo?a=1', done);
+    })
+
+    it('replaces the querystring of the URL', function(done) {
+      check_path('/foo?b=2#bar', { a: 1 }, '/foo?a=1', done);
+    })
+
+    it('does not change a string that contains $&', function(done) {
+      check_path('/foo', 'a=$&b', '/foo?a=$&b', done);
+    })
+
+  })
+
   describe('double encoding', function() {
 
     var path = '/foo?email=' + encodeURIComponent('what-ever@Example.Com');
