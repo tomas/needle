@@ -162,3 +162,41 @@ describe('request stream length', function() {
   })
 
 })
+
+describe('file stream length', function() {
+  var getLength = require('../lib/utils').get_stream_length;
+  var size = fs.statSync(__filename).size;
+
+  function checkRange(options, done) {
+    var file = fs.createReadStream(options.fd === void 0 ? __filename : null, options);
+    file.on('error', done);
+    getLength(file, 0, function(length) {
+      var bytes = 0;
+      file.on('data', function(chunk) { bytes += chunk.length });
+      file.on('end', function() {
+        length.should.eql(bytes);
+        done();
+      })
+    })
+  }
+
+  it('honors an inclusive end without a start', function(done) {
+    checkRange({ end: 4 }, done);
+  })
+
+  it('counts both endpoints of a range', function(done) {
+    checkRange({ start: 2, end: 4 }, done);
+  })
+
+  it('counts the available bytes with an open descriptor and no path', function(done) {
+    checkRange({ fd: fs.openSync(__filename, 'r'), start: size - 4, end: size + 2 }, done);
+  })
+
+  it('stops at the end of the file', function(done) {
+    checkRange({ start: size - 5, end: size + 10 }, done);
+  })
+
+  it('returns zero for a range starting past the file', function(done) {
+    checkRange({ start: size + 1 }, done);
+  })
+})
