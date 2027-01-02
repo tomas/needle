@@ -180,6 +180,50 @@ describe('parsing', function(){
 
   });
 
+  describe('when a JSON response starts with a byte order mark', function(){
+
+    before(function(done){
+      server = http.createServer(function(req, res) {
+        var bodies = {
+          '/object': '\uFEFF{"foo":"bar"}',
+          '/inside': '{"foo":"\uFEFFbar"}',
+          '/invalid': '\uFEFF{not json'
+        };
+        res.writeHead(200, {'Content-Type': 'application/json'})
+        res.end(bodies[req.url])
+      }).listen(port, '127.0.0.1', done);
+    });
+
+    after(function(done){
+      server.close(done);
+    })
+
+    it('should return the parsed object', function(done) {
+      needle.get('127.0.0.1:' + port + '/object', function(err, resp, body) {
+        should.not.exist(err);
+        body.should.eql({ foo: 'bar' });
+        done();
+      })
+    })
+
+    it('should keep a byte order mark that is part of a value', function(done) {
+      needle.get('127.0.0.1:' + port + '/inside', function(err, resp, body) {
+        should.not.exist(err);
+        body.should.eql({ foo: '\uFEFFbar' });
+        done();
+      })
+    })
+
+    it('should return invalid JSON as it came', function(done) {
+      needle.get('127.0.0.1:' + port + '/invalid', function(err, resp, body) {
+        should.not.exist(err);
+        body.toString().should.eql('\uFEFF{not json');
+        done();
+      })
+    })
+
+  })
+
   describe('when response is JSON \'false\'', function(){
 
     var json_string = 'false';
